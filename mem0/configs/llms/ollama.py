@@ -53,4 +53,4 @@ class OllamaConfig(BaseLlmConfig):
         )
 
         # Ollama-specific parameters
-        self.ollama_base_url = ollama_base_url
+        self.ollama_base_url = ollama_base_url or "http://localhost:11434"

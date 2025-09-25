@@ -34,8 +34,8 @@ class MemoryGraph(NeptuneBase):
 
         self.embedding_model = NeptuneBase._create_embedding_model(self.config)
 
-        # Default to openai if no specific provider is configured
-        self.llm_provider = "openai"
+        # Default to ollama if no specific provider is configured
+        self.llm_provider = "ollama"
         if self.config.graph_store.llm:
             self.llm_provider = self.config.graph_store.llm.provider
         elif self.config.llm.provider:

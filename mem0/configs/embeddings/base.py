@@ -83,7 +83,7 @@ class BaseEmbedderConfig(ABC):
         self.http_client = httpx.Client(proxies=http_client_proxies) if http_client_proxies else None
 
         # Ollama specific
-        self.ollama_base_url = ollama_base_url
+        self.ollama_base_url = ollama_base_url or "http://localhost:11434"
 
         # Huggingface specific
         self.model_kwargs = model_kwargs or {}

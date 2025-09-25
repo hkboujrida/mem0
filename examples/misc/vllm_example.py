@@ -36,7 +36,7 @@ config = {
             "max_tokens": 100,
         },
     },
-    "embedder": {"provider": "openai", "config": {"model": "text-embedding-3-small"}},
+    "embedder": {"provider": "ollama", "config": {"model": "nomic-embed-text:latest"}},
     "vector_store": {
         "provider": "qdrant",
         "config": {"collection_name": "vllm_memories", "host": "localhost", "port": 6333},
