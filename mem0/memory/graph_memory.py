@@ -55,8 +55,8 @@ class MemoryGraph:
             except Exception:
                 pass
 
-        # Default to openai if no specific provider is configured
-        self.llm_provider = "openai"
+        # Default to ollama if no specific provider is configured
+        self.llm_provider = "ollama"
         if self.config.llm and self.config.llm.provider:
             self.llm_provider = self.config.llm.provider
         if self.config.graph_store and self.config.graph_store.llm and self.config.graph_store.llm.provider:
