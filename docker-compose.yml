@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  ollama:
+    container_name: ollama
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  qdrant:
+    container_name: qdrant
+    image: qdrant/qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - mem0_storage:/qdrant/storage
+
+  neo4j:
+    container_name: neo4j
+    image: neo4j:latest
+    ports:
+      - "7474:7474"  # HTTP port
+      - "7687:7687"  # Bolt port
+    environment:
+      - NEO4J_AUTH=neo4j/password  # Change 'password' to a secure one
+    volumes:
+      - neo4j_data:/data
+    restart: unless-stopped
+
+  mem0-mcp:
+    build:
+      context: openmemory/api
+    environment:
+      - USER=default_user
+      - API_KEY=${API_KEY}
+    env_file:
+      - openmemory/api/.env
+    depends_on:
+      - ollama
+      - qdrant
+      - neo4j
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./config.json:/usr/src/openmemory/config.json
+    command: >
+      sh -c "uvicorn main:app --host 0.0.0.0 --port 8765 --reload --workers 4"
+
+  openmemory-ui:
+    build:
+      context: openmemory/ui/
+      dockerfile: Dockerfile
+    image: mem0/openmemory-ui:latest
+    ports:
+      - "3001:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8765
+      - NEXT_PUBLIC_USER_ID=default_user
+    depends_on:
+      - mem0-mcp
+
+  dozzle:
+    image: amir20/dozzle:latest
+    ports:
+      - "9999:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - DOZZLE_LEVEL=info
+    depends_on:
+      - mem0-mcp
+      - openmemory-ui
+
+volumes:
+  ollama_data:
+  mem0_storage:
+  neo4j_data:

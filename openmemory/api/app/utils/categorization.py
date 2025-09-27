@@ -1,18 +1,41 @@
 import logging
 from typing import List
 
+from app.database import SessionLocal
 from app.utils.prompts import MEMORY_CATEGORIZATION_PROMPT
 from dotenv import load_dotenv
-from openai import OpenAI
+from mem0.utils.factory import LlmFactory
 from pydantic import BaseModel
 from tenacity import retry, stop_after_attempt, wait_exponential
+import json
+from sqlalchemy import text
 
 load_dotenv()
-openai_client = OpenAI()
 
 
 class MemoryCategories(BaseModel):
     categories: List[str]
+
+
+def _get_llm_config():
+    """Get LLM configuration from database."""
+    db = SessionLocal()
+    # Query the configs table directly
+    result = db.execute(text("SELECT value FROM configs WHERE key = 'main'")).first()
+    
+    if result:
+        config_value = json.loads(result[0])
+        db.close()
+        if "mem0" in config_value and "llm" in config_value["mem0"]:
+            return config_value["mem0"]["llm"]
+    
+    db.close()
+    
+   
+
+# Initialize LLM once
+_llm_config = _get_llm_config()
+llm = LlmFactory.create(_llm_config["provider"], _llm_config["config"])
 
 
 @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=4, max=15))
@@ -23,21 +46,18 @@ def get_categories_for_memory(memory: str) -> List[str]:
             {"role": "user", "content": memory}
         ]
 
-        # Let OpenAI handle the pydantic parsing directly
-        completion = openai_client.beta.chat.completions.parse(
-            model="gpt-4o-mini",
+        # Use the configured LLM with JSON format
+        response = llm.generate_response(
             messages=messages,
-            response_format=MemoryCategories,
-            temperature=0
+            response_format={"type": "json_object"}
         )
 
-        parsed: MemoryCategories = completion.choices[0].message.parsed
-        return [cat.strip().lower() for cat in parsed.categories]
+        # Parse the JSON response
+        parsed_data = json.loads(response)
+        categories = parsed_data.get("categories", [])
+        
+        return [cat.strip().lower() for cat in categories]
 
     except Exception as e:
         logging.error(f"[ERROR] Failed to get categories: {e}")
-        try:
-            logging.debug(f"[DEBUG] Raw response: {completion.choices[0].message.content}")
-        except Exception as debug_e:
-            logging.debug(f"[DEBUG] Could not extract raw response: {debug_e}")
         raise
